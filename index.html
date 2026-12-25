@@ -1,0 +1,938 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thresholds</title>
+<meta name="claude:search" content="A guided binaural beat meditation course in twelve sessions across four stages, from a resting body with an awake mind through to open exploration, plus unguided practice. Pick a session and a length, put headphones on, and follow spoken or on-screen guidance over layered binaural tones and surf noise, then log the session in a journal. Dark phone-first interface with a depth chart of each session. Similar in spirit to hemispheric synchronisation tape courses.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: a dive log. One narrow column for the phone; every session is drawn as a depth
+   profile (beat frequency against time), and the stage you are in tints the page. Single dark theme by choice. */
+:root{
+  color-scheme:dark;
+  --ink:#0b1016;
+  --deep:#05080b;
+  --panel:#131b24;
+  --line:#26323f;
+  --text:#e8ebe6;
+  --muted:#94a1aa;
+  --hue:#b79cf0;
+  --display:"Newsreader","Iowan Old Style",Georgia,serif;
+  --body:"Figtree","Helvetica Neue",Arial,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--ink);color:var(--text);font:400 16px/1.5 var(--body);
+  background-image:radial-gradient(110% 50% at 50% -8%, color-mix(in oklab,var(--hue) 16%,var(--ink)) 0%, var(--ink) 70%);background-attachment:fixed}
+button,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--hue);outline-offset:2px}
+[hidden]{display:none!important}
+.wrap{max-width:600px;margin:0 auto;padding:20px 18px 56px;display:flex;flex-direction:column;gap:24px}
+.eyebrow{font:500 12px/1.2 var(--body);letter-spacing:.15em;text-transform:uppercase;color:var(--hue);margin:0}
+h1{font:italic 500 clamp(36px,10vw,52px)/1.02 var(--display);margin:0;text-wrap:balance;letter-spacing:-.01em}
+h2{font:500 12px/1.2 var(--body);letter-spacing:.15em;text-transform:uppercase;color:var(--muted);margin:0}
+p{margin:0}
+.muted{color:var(--muted)}
+.small{font-size:14px}
+
+/* home */
+.top{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.mark{font:italic 500 26px/1 var(--display)}
+.mark small{font:500 11px/1 var(--body);letter-spacing:.15em;text-transform:uppercase;color:var(--muted);margin-left:.6em;font-style:normal}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line)}
+.tabs a{padding:10px 14px 9px;color:var(--muted);text-decoration:none;font-weight:500;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs a[aria-current="page"]{color:var(--text);border-bottom-color:var(--hue)}
+.next{display:flex;flex-direction:column;gap:10px;padding:18px;border:1px solid color-mix(in oklab,var(--hue) 45%,var(--line));border-radius:10px;
+  background:color-mix(in oklab,var(--hue) 9%,var(--panel))}
+.next h3{font:italic 500 30px/1.05 var(--display);margin:0}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;background:var(--hue);color:#0b1016;border:0;border-radius:999px;
+  padding:14px 26px;font-weight:600;font-size:17px;min-height:48px}
+.btn:active{transform:scale(.98)}
+.ghost{background:none;border:1px solid var(--line);color:var(--text);border-radius:999px;padding:9px 16px;font-size:15px;min-height:42px}
+.ghost:hover{border-color:var(--hue)}
+.stage{display:flex;flex-direction:column;gap:8px;--hue:var(--s)}
+.stage header{display:flex;flex-direction:column;gap:4px}
+.stage header b{font:italic 500 24px/1.1 var(--display)}
+.rows{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.row{width:100%;display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:2px 10px;align-items:baseline;text-align:left;background:none;border:0;
+  border-bottom:1px solid var(--line);padding:13px 4px;min-height:56px}
+.row:hover{background:color-mix(in oklab,var(--s) 8%,transparent)}
+.row .no{font:italic 400 17px/1 var(--display);color:var(--s);font-variant-numeric:tabular-nums}
+.row .nm{font:500 17px/1.25 var(--body)}
+.row .ds{grid-column:2 / 4;font-size:14px;color:var(--muted)}
+.row .ok{font-size:13px;color:var(--s);white-space:nowrap}
+.row.up .nm::after{content:"Next";margin-left:.6em;font:500 11px/1 var(--body);letter-spacing:.12em;text-transform:uppercase;color:#0b1016;background:var(--s);padding:3px 7px;border-radius:999px;vertical-align:.15em}
+
+/* detail */
+.back{align-self:flex-start;background:none;border:0;color:var(--muted);padding:8px 8px 8px 0;font-size:15px;min-height:42px}
+.chart{border:1px solid var(--line);border-radius:8px;background:color-mix(in oklab,var(--panel) 70%,transparent);overflow:hidden}
+.chart canvas{display:block;width:100%;height:150px}
+.chart figcaption{padding:8px 12px 10px;font-size:13px;color:var(--muted);border-top:1px solid var(--line)}
+figure{margin:0}
+fieldset{border:0;padding:0;margin:0;display:flex;flex-direction:column;gap:8px;min-width:0}
+legend{padding:0;font:500 12px/1.2 var(--body);letter-spacing:.15em;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg label{position:relative}
+.seg input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.seg span{display:block;padding:10px 15px;border:1px solid var(--line);border-radius:999px;font-size:15px;color:var(--muted);font-variant-numeric:tabular-nums}
+.seg input:checked + span{border-color:var(--hue);color:var(--text);background:color-mix(in oklab,var(--hue) 16%,transparent)}
+.seg input:focus-visible + span{outline:2px solid var(--hue);outline-offset:2px}
+.opts{display:flex;flex-direction:column;gap:20px}
+select{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-height:44px;max-width:100%}
+.line{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+
+/* player */
+#player{position:fixed;inset:0;z-index:10;background:var(--deep);display:flex;flex-direction:column;gap:14px;padding:16px 18px 22px;overflow:auto}
+#player .ph{display:flex;justify-content:space-between;align-items:center;gap:12px}
+#player .ph div{min-width:0}
+#pTitle{font:italic 500 20px/1.2 var(--display)}
+.strip{display:flex;gap:4px;list-style:none;margin:0;padding:0}
+.strip li{flex:1 1 auto;min-width:0;font-size:10px;letter-spacing:.02em;text-transform:uppercase;color:var(--muted);border-top:2px solid var(--line);padding-top:6px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.strip li.on{color:var(--text);border-top-color:var(--hue)}
+.strip li.past{border-top-color:color-mix(in oklab,var(--hue) 45%,var(--line))}
+#player .chart canvas{height:120px}
+.cue{flex:1;display:flex;align-items:center;justify-content:center;min-height:150px}
+#cue{font:400 clamp(22px,6.2vw,30px)/1.32 var(--display);text-align:center;max-width:22em;text-wrap:balance;transition:opacity 2.5s}
+#cue.old{opacity:.32}
+.read{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:end;font-variant-numeric:tabular-nums}
+.read div{display:flex;flex-direction:column;gap:2px}
+.read .lab{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.read .mid{text-align:center}.read .rt{text-align:right}
+.read .mid .val{font:italic 500 34px/1 var(--display);color:var(--hue)}
+.ctl{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap}
+#pStatus{text-align:center;font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums;min-height:1.5em}
+#mix{border-top:1px solid var(--line);padding-top:14px;display:flex;flex-direction:column;gap:12px}
+.sl{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:baseline}
+.sl label{font-size:14px}.sl output{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.sl input{grid-column:1 / 3;width:100%;accent-color:var(--hue);margin:0;height:28px}
+#dim{position:fixed;inset:0;z-index:20;background:#000;border:0;color:#2b2f33;font-size:14px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:40px}
+
+/* after + journal */
+textarea{width:100%;min-height:140px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px;line-height:1.5;resize:vertical}
+.entries{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;border-top:1px solid var(--line)}
+.entry{padding:16px 0;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
+.entry .hd{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap}
+.entry .hd b{font:italic 500 20px/1.2 var(--display)}
+.entry .meta{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.entry .note{white-space:pre-wrap;overflow-wrap:anywhere}
+.entry .del{align-self:flex-start;background:none;border:0;color:var(--muted);font-size:13px;padding:6px 0;text-decoration:underline}
+.pips{display:inline-flex;gap:3px;vertical-align:middle;margin-left:6px}
+.pips i{width:7px;height:7px;border-radius:50%;background:var(--line)}
+.pips i.f{background:var(--s,var(--hue))}
+.prose{display:flex;flex-direction:column;gap:22px}
+.prose section{display:flex;flex-direction:column;gap:8px}
+.prose p,.prose li{max-width:62ch;color:#cfd5d3}
+.prose ul{margin:0;padding-left:1.1em;display:flex;flex-direction:column;gap:6px}
+.prose dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:6px 14px}
+.prose dt{font:italic 500 18px/1.3 var(--display)}
+.prose dd{margin:0;color:#cfd5d3}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<div class="wrap" id="home">
+  <header class="top">
+    <div class="mark">Thresholds<small>a twelve-session course</small></div>
+    <claude-share></claude-share>
+  </header>
+  <nav class="tabs" aria-label="Sections">
+    <a href="#course" data-tab="course">Course</a>
+    <a href="#journal" data-tab="journal">Journal</a>
+    <a href="#guide" data-tab="guide">Guide</a>
+  </nav>
+
+  <div id="tab-course" style="display:flex;flex-direction:column;gap:28px">
+    <section class="next" id="next"></section>
+    <div id="stages" style="display:flex;flex-direction:column;gap:28px"></div>
+  </div>
+
+  <div id="tab-journal" hidden style="display:flex;flex-direction:column;gap:16px">
+    <div class="line" style="justify-content:space-between">
+      <p class="small muted" id="syncNote"></p>
+      <button class="ghost" type="button" id="copyAll">Copy all entries</button>
+    </div>
+    <p class="muted" id="noEntries">No entries yet. After each session you can note how deep it went and what came up.</p>
+    <ul class="entries" id="entries"></ul>
+  </div>
+
+  <div id="tab-guide" hidden class="prose">
+    <section>
+      <h2>How a session runs</h2>
+      <p>Each ear gets a slightly different tone, and the difference between them is heard as a slow beat. Three pairs play at once, layered over surf-like noise. A voice walks you through six parts: settling, humming, releasing the body, counting down, the main exercise, and the return.</p>
+      <p>The chart on each session shows the main beat falling as you go down and rising again at the end.</p>
+    </section>
+    <section>
+      <h2>The four states</h2>
+      <dl>
+        <dt>Still body</dt><dd>The body is asleep and the mind is awake. Everything else is built on this.</dd>
+        <dt>Wide field</dt><dd>Attention spreads past the outline of the body to take in everything at once.</dd>
+        <dt>No clock</dt><dd>The sense of before and after drops away. Memory and imagination are close.</dd>
+        <dt>Open work</dt><dd>A slightly brighter level for working on a problem, a question or the body.</dd>
+      </dl>
+    </section>
+    <section>
+      <h2>Getting the most from it</h2>
+      <ul>
+        <li>Do the sessions in order, one a day at most. Repeat a session until the state feels familiar before moving on.</li>
+        <li>Headphones are required. Keep the volume low enough that the tones sit just under the noise.</li>
+        <li>If you fall asleep every time, sit up, or practise earlier in the day.</li>
+        <li>Write in the journal straight after. Details fade within minutes.</li>
+        <li>On a phone, the sound stops if the screen locks. Leave this page open and use Dim screen, which turns the display black.</li>
+      </ul>
+    </section>
+    <section>
+      <h2>What to expect</h2>
+      <p>Research on binaural beats is mixed. Support is best for relaxation and easing anxiety. Claims about altered states and expanded abilities are not established. The guided relaxation, breathing and visualisation here are ordinary meditation techniques, and most of the effect likely comes from them. Treat the course as practice, not treatment.</p>
+    </section>
+    <section>
+      <h2>Before you listen</h2>
+      <ul>
+        <li>Never listen while driving or doing anything that needs your attention.</li>
+        <li>If you have epilepsy, a seizure disorder or a serious mental health condition, ask your doctor first.</li>
+        <li>You are in charge throughout. If anything feels wrong, open your eyes and end the session.</li>
+      </ul>
+    </section>
+    <section>
+      <h2>About</h2>
+      <p>Thresholds is an independent course with its own scripts and generated audio. It is not affiliated with the Monroe Institute and uses none of its recordings or wording.</p>
+    </section>
+  </div>
+</div>
+
+<div class="wrap" id="detail" hidden>
+  <button class="back" type="button" id="back">← All sessions</button>
+  <p class="eyebrow" id="dEyebrow"></p>
+  <h1 id="dName"></h1>
+  <p id="dBlurb" class="muted"></p>
+  <figure class="chart"><canvas id="dChart" aria-hidden="true"></canvas><figcaption id="dCap"></figcaption></figure>
+  <div class="opts">
+    <fieldset><legend>Length</legend><div class="seg">
+      <label><input type="radio" name="len" id="len15" value="15"><span>15 min</span></label>
+      <label><input type="radio" name="len" id="len25" value="25"><span>25 min</span></label>
+      <label><input type="radio" name="len" id="len40" value="40"><span>40 min</span></label>
+    </div></fieldset>
+    <fieldset><legend>Guidance</legend><div class="seg">
+      <label><input type="radio" name="guide" id="guideVoice" value="voice"><span>Spoken</span></label>
+      <label><input type="radio" name="guide" id="guideChime" value="chime"><span>Bell and text</span></label>
+    </div>
+    <div class="line" id="voiceRow" hidden><label for="voice" class="small muted">Voice</label>
+      <select id="voice"><option value="rounded">Rounded</option><option value="buttery">Buttery</option><option value="airy">Airy</option><option value="glassy">Glassy</option></select>
+      <button class="ghost" type="button" id="voiceTest">Hear it</button></div>
+    <p class="small muted" id="guideNote"></p>
+    </fieldset>
+    <fieldset><legend>Headphone check</legend><div class="line">
+      <button class="ghost" type="button" id="testL">Test left ear</button>
+      <button class="ghost" type="button" id="testR">Test right ear</button>
+    </div></fieldset>
+  </div>
+  <div class="line"><button class="btn" type="button" id="begin">Begin session</button><span class="small muted" id="dDone"></span></div>
+</div>
+
+<div id="player" hidden>
+  <div class="ph">
+    <div><p class="eyebrow" id="pEyebrow"></p><div id="pTitle"></div></div>
+    <button class="ghost" type="button" id="end">End</button>
+  </div>
+  <ol class="strip" id="strip"></ol>
+  <figure class="chart"><canvas id="pChart" aria-hidden="true"></canvas></figure>
+  <div class="cue"><p id="cue" aria-live="polite"></p></div>
+  <div class="read">
+    <div><span class="lab">Left ear</span><span id="hzL"></span></div>
+    <div class="mid"><span class="lab">Beat</span><span class="val" id="hzB"></span></div>
+    <div class="rt"><span class="lab">Right ear</span><span id="hzR"></span></div>
+  </div>
+  <p id="pStatus"></p>
+  <div class="ctl">
+    <button class="btn" type="button" id="pause">Pause</button>
+    <button class="ghost" type="button" id="mixBtn" aria-expanded="false" aria-controls="mix">Mix</button>
+    <button class="ghost" type="button" id="dimBtn">Dim screen</button>
+  </div>
+  <div id="mix" hidden>
+    <div class="sl"><label for="vol">Overall volume</label><output id="volO"></output><input type="range" id="vol" min="0" max="1" step="0.01"></div>
+    <div class="sl"><label for="tone">Binaural tones</label><output id="toneO"></output><input type="range" id="tone" min="0" max="1" step="0.01"></div>
+    <div class="sl"><label for="noise">Surf noise</label><output id="noiseO"></output><input type="range" id="noise" min="0" max="1" step="0.01"></div>
+  </div>
+</div>
+<button id="dim" type="button" hidden>Tap anywhere to bring the screen back</button>
+
+<div class="wrap" id="after" hidden>
+  <p class="eyebrow" id="aEyebrow"></p>
+  <h1 id="aTitle"></h1>
+  <p class="muted" id="aSub"></p>
+  <fieldset><legend>How deep did it go?</legend><div class="seg" id="depthSeg">
+    <label><input type="radio" name="depth" id="depth1" value="1"><span>1 · Surface</span></label>
+    <label><input type="radio" name="depth" id="depth2" value="2"><span>2</span></label>
+    <label><input type="radio" name="depth" id="depth3" value="3"><span>3</span></label>
+    <label><input type="radio" name="depth" id="depth4" value="4"><span>4</span></label>
+    <label><input type="radio" name="depth" id="depth5" value="5"><span>5 · Deep</span></label>
+  </div></fieldset>
+  <div style="display:flex;flex-direction:column;gap:8px">
+    <label for="note"><h2>What came up?</h2></label>
+    <textarea id="note" placeholder="Images, sensations, answers, where you lost the thread…"></textarea>
+  </div>
+  <div class="line"><button class="btn" type="button" id="saveEntry">Save to journal</button><button class="ghost" type="button" id="skipEntry">Skip</button></div>
+</div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+
+/* ---------- tone presets: three binaural pairs, [carrier Hz, beat Hz, level] ---------- */
+const TONES = {
+  settle: [[200,10,1],[110,10,.5],[300,12,.15]],
+  release:[[180,7,1],[100,6,.55],[300,10,.15]],
+  still:  [[150,4.5,1],[95,4,.6],[300,10,.14]],
+  wide:   [[140,4,1],[90,1.5,.6],[320,16,.1]],
+  noclock:[[130,2.5,1],[85,1.5,.7],[280,6,.14]],
+  open:   [[160,6,1],[100,4,.5],[400,40,.07]],
+  ret:    [[200,14,1],[110,10,.5],[330,18,.15]]
+};
+const STAGES = [
+  {id:'still', name:'Still body', hue:'#b79cf0', line:'Body asleep, mind awake.'},
+  {id:'wide', name:'Wide field', hue:'#5fc9c0', line:'Attention wider than the body.'},
+  {id:'noclock', name:'No clock', hue:'#6fa0f2', line:'Before and after fall away.'},
+  {id:'open', name:'Open work', hue:'#f0b062', line:'A place to work things out.'}
+];
+const PHASE = {settle:'Settle', tune:'Hum', release:'Release', descend:'Descend', dwell:'Dwell', ret:'Return'};
+
+/* ---------- script building blocks ---------- */
+const say = (text, w) => ({t:'say', text, w, st:false});
+const hold = (text, w) => ({t:'say', text, w, st:true});       // a wait that stretches with session length
+const phase = (id, bell) => ({t:'phase', id, bell:!!bell});
+const tones = (key, tau) => ({t:'tones', key, tau:tau || 25});
+const hum = secs => ({t:'hum', secs});
+
+const settle = () => [phase('settle'), tones('settle', 1),
+  say('Find a position you can hold without effort. Lying down, or sitting well supported.', 6),
+  say('Let your eyes close.', 6),
+  say('There is a coat hook by the door of this room. Whatever you walked in carrying, plans, worries, the list, hang it there. It will keep until you come back.', 14),
+  say('Breathe in slowly through your nose.', 4), say('And out, longer than you breathed in.', 6),
+  say('Again. In.', 4), say('And out, slowly.', 7),
+  say('Once more. In.', 4), say('And all the way out.', 8),
+  say('Let your breathing go back to looking after itself.', 8)];
+const tune = short => [phase('tune')].concat(short ? [
+  say('Two rounds of humming. Breathe in, and on the way out hum one low, steady note.', 0), hum(12), say('', 13),
+  say('Again, and let it fade on its own.', 0), hum(12), say('', 14)
+] : [
+  say('Now a few rounds of humming, to give the body something to settle around. Breathe in, and on the way out hum one low, steady note. Feel it in your chest.', 0), hum(12), say('', 13),
+  say('Again. Breathe in, and hum.', 0), hum(12), say('', 13),
+  say('One last time, and let it fade on its own.', 0), hum(12), say('', 14)
+], [say('Let the quiet after the sound fill in.', 8)]);
+const release = () => [phase('release'), tones('release'),
+  say('Bring your attention to your feet. You don\'t need to do anything to them. Just let them be heavy.', 10),
+  say('The heaviness climbs through your calves and knees.', 9),
+  say('Thighs and hips, sinking into what is holding them.', 9),
+  say('Your belly softens. Your chest moves by itself.', 9),
+  say('Shoulders drop. Arms heavy, hands open.', 10),
+  say('Neck, jaw, the small muscles round your eyes. Let them go slack.', 10),
+  say('Your whole body is resting now. Your mind stays here, clear and interested.', 10)];
+const descend = () => [phase('descend'), tones('still'),
+  say('I\'ll count from one to ten. With each number your body rests a little deeper, and you stay awake.', 5),
+  say('One.', 5), say('Two. Heavier.', 5), say('Three.', 5), say('Four. The body is falling asleep.', 6), say('Five.', 5),
+  say('Six. You are still here, watching.', 6), say('Seven.', 5), say('Eight. Very nearly there.', 6), say('Nine.', 6), say('Ten.', 8)];
+const ret = () => [phase('ret', true), tones('ret', 14),
+  say('It\'s time to come back. I\'ll count down from ten. By one you will be fully awake, clear and rested.', 5),
+  say('Ten. Nine. Beginning to rise.', 5),
+  say('Eight. Seven. Feeling returns to your hands and feet.', 5),
+  say('Six. Five. Breathing a little deeper.', 5),
+  say('Four. Three. Move your fingers and toes.', 5),
+  say('Two. Take a full breath, and stretch.', 5),
+  say('One. Eyes open. Wide awake.', 4),
+  say('Take your things from the hook on your way out, if you still want them.', 4)];
+const toWide = () => [hold('Still body. Say your word silently, and feel the place answer.', 20), tones('wide'),
+  hold('Now let your attention widen. Sounds, the room, the space on every side. Wide field.', 45)];
+const toNoClock = () => toWide().concat([tones('noclock'),
+  hold('Find the small pause at the end of each breath out, and rest there. Let the clock go.', 60)]);
+const guided = (short, dwell) => () => [].concat(settle(), tune(short), release(), descend(), [phase('dwell')], dwell(), ret());
+
+const SESSIONS = [
+  {id:'s1', stage:0, name:'First descent', ds:'Learn the sequence and find the resting state.',
+   build:guided(false, () => [
+    say('Body asleep. Mind awake. This is the state the whole course is built on. Call it still body.', 8),
+    hold('There is nothing to do here. If thoughts come, let them pass like cars on a far road.', 40),
+    hold('Notice that you can\'t quite feel where your hands end.', 50),
+    hold('If you drift toward sleep, take one slightly deeper breath, and you are back.', 70),
+    hold('Choose a word for this place. Any word. Say it silently, once, and let it sink in. It will help you find your way back here.', 60),
+    hold('Rest here in still body. I\'ll be quiet for a while.', 240),
+    hold('Still here. Still awake.', 180)])},
+  {id:'s2', stage:0, name:'The edge of sleep', ds:'Stay awake right where sleep begins.',
+   build:guided(false, () => [
+    hold('Still body. Say your word silently, and feel the place answer.', 25),
+    hold('Just before sleep, the mind throws up pictures, scraps of voices, scenes with no story. Today you practise watching them.', 60),
+    hold('When one comes, don\'t chase it and don\'t push it off. Just note: there is one.', 120),
+    hold('If you have followed one away, that is fine. One deeper breath. Back to the edge.', 150),
+    hold('Notice how awake you are, inside a body that is asleep.', 150),
+    hold('Stay at the edge. Watching.', 200)])},
+  {id:'s3', stage:0, name:'Quick return', ds:'Build a shortcut back to still body.',
+   build:guided(true, () => [
+    hold('Still body. By now you know the way here. Today you build a shortcut.', 20),
+    hold('Touch your thumb to your first finger, lightly, on either hand. Hold it there while you rest. Your body is learning that this touch means this place.', 90),
+    say('Release the touch. Now I\'ll bring you halfway up.', 2), tones('settle', 12),
+    hold('Feel the body lighten a little. The breath deepens. You are nearer the surface.', 40), tones('still', 14),
+    hold('Now, thumb to finger. Three slow breaths. And sink back down, all the way, to still body.', 100), tones('settle', 12),
+    hold('Once more. Rising halfway.', 40), tones('still', 14),
+    hold('Thumb to finger, three breaths, and down.', 100),
+    hold('Let your hand go. Rest. The shortcut is yours to use anywhere you want a calm body and a clear head.', 200)])},
+
+  {id:'s4', stage:1, name:'Room without walls', ds:'Widen attention from the body to everything around it.',
+   build:guided(true, () => [
+    hold('Still body. Say your word silently.', 20), tones('wide'),
+    hold('From here, let your attention widen. Start with sound. The nearest sounds first: the tones in your ears, your own breath.', 40),
+    hold('Now the sounds of the room. Then beyond the room. The building, the street, whatever is out there.', 70),
+    hold('Let your attention be as wide as everything you can hear, all at once, without picking.', 90),
+    hold('Now widen it past hearing. Sense the space above you. The space below. Out to every side.', 100),
+    hold('You are not going anywhere. You are simply taking up more room. Call this wide field.', 60),
+    hold('Rest in wide field.', 240),
+    hold('If you have narrowed back down to a thought, widen again.', 180)])},
+  {id:'s5', stage:1, name:'Second attention', ds:'Feel the body as a field with no hard outline.',
+   build:guided(true, () => toWide().concat([
+    hold('Staying wide, bring a second attention to your hands. Feel them without moving them. A warmth, a tingling, a hum.', 70),
+    hold('Let that feeling spread up the arms and through the whole body, until the body is one soft field of sensation with no hard edge.', 100),
+    hold('Imagine that field lifting a hand\'s width off the bed. Only the feeling of it. Lighter than the body under it.', 120),
+    hold('Let it rock, slowly, side to side, like a boat at a mooring.', 120),
+    hold('And let it settle back, fitting into place. Rest wide.', 200)]))},
+  {id:'s6', stage:1, name:'Asking inward', ds:'Put a question into the quiet and wait.',
+   build:guided(true, () => toWide().concat([
+    hold('Wide field is a good place to ask questions, because the part of you that answers quickly is resting. Think of one question that matters to you now. Keep it short enough to say in one breath.', 50),
+    hold('Ask it once, silently, into the wide space. Then let go of it completely.', 40),
+    hold('Don\'t work on it. Wait, the way you would wait for a shy animal to come out. An answer may come as a picture, a word, a feeling in the body, or nothing yet.', 240),
+    hold('Whatever shows up, don\'t judge it. Just note it.', 150),
+    hold('Ask once more if you like. Or rest.', 200),
+    hold('Before we go back, fix in mind anything you want to keep. You can write it down after.', 40)]))},
+
+  {id:'s7', stage:2, name:'Long exhale', ds:'Rest in the pause where nothing happens.',
+   build:guided(true, () => toWide().concat([tones('noclock'),
+    hold('Now watch your breath, and find the small pause at the end of each breath out. The moment where nothing is happening.', 70),
+    hold('Each time, rest in that pause a little. Don\'t hold it. Just notice that it is roomy.', 100),
+    hold('In that pause there is no before and no after. Let the pauses join up.', 140),
+    hold('If you notice you have no idea how long you have been here, good. That is the place. Call it no clock.', 60),
+    hold('Rest. I\'ll leave you a long while.', 300),
+    hold('Still no hurry.', 200)]))},
+  {id:'s8', stage:2, name:'Walking back', ds:'Revisit good memories with all the senses.',
+   build:guided(true, () => toNoClock().concat([
+    hold('From here, memory is close. Let this morning come back. Where you woke. The light. The first thing you touched.', 80),
+    hold('Now go back further. A day from the past year that went well. Don\'t choose too hard. Take the one that offers itself.', 60),
+    hold('Be in it. What is underfoot. What the air is like. Who is near. What you can hear.', 150),
+    hold('Further back. Somewhere you felt safe when you were small. A room, a garden, a seat in a car.', 60),
+    hold('Look round it slowly. Notice a detail you had forgotten you knew.', 180),
+    hold('Let it go gently. That place is still kept. Rest in no clock.', 150)]))},
+  {id:'s9', stage:2, name:'Forward look', ds:'Spend an ordinary day in a future you want.',
+   build:guided(true, () => toNoClock().concat([
+    hold('If the past is close from here, so is what hasn\'t happened yet. Think of one thing you want to be true a year from now. One thing, and concrete.', 60),
+    hold('Now picture an ordinary day in which it is already true. Not the moment of winning. An ordinary Tuesday, after.', 120),
+    hold('Where are you? What is different about how you stand, how you talk, what you do first in the morning?', 150),
+    hold('Feel what it is like in the body. Keep that feeling. That is the part to bring back.', 120),
+    hold('Now ask that later you one thing. What did you do first? Wait for the answer.', 180),
+    hold('Let the picture go and keep the feeling. Rest.', 150)]))},
+
+  {id:'s10', stage:3, name:'The workshop', ds:'Build an inner room and put a problem on the bench.',
+   build:guided(true, () => toNoClock().concat([tones('open'),
+    hold('Now you will build a place to work. Imagine a door. Any door. Open it onto a room that is yours. A workshop, a study, a shed, a studio.', 60),
+    hold('Look at it. The light. A table or a bench. Somewhere comfortable to sit. Tools you like the feel of.', 120),
+    hold('On the bench, put a problem you are working on. Let it take a shape. An object, a model, a knot, a machine.', 90),
+    hold('Walk round it. See it from the back. Pick it up. What is it made of? Where is it stuck?', 180),
+    hold('Try something with your hands. Take a piece off. Turn it over. Make it bigger. See what happens.', 180),
+    hold('Leave it on the bench. This room stays. You can come back to it.', 90)]))},
+  {id:'s11', stage:3, name:'Warm hands', ds:'Give patient attention to a tired part of the body.',
+   build:guided(true, () => toNoClock().concat([tones('open'),
+    hold('Bring your attention to a part of your body that is tired or sore. If nothing is, choose your shoulders.', 40),
+    hold('Don\'t try to fix it. Look at it with interest. Does it have a size? An edge? A temperature?', 100),
+    hold('Breathe as though the breath could reach it. In, towards it. Out, and it loosens by a hair.', 150),
+    hold('Imagine warm hands resting on it. The warmth soaks in slowly.', 180),
+    hold('Let the warmth spread outward from there, through the rest of you.', 150),
+    hold('Rest in it.', 200)]))},
+  {id:'s12', stage:3, name:'Open water', ds:'Your own intention, with almost no guidance.',
+   build:guided(true, () => toNoClock().concat([tones('open'),
+    hold('You know every stage now. Still body. Wide field. No clock. This session is yours. Set an intention in one sentence: to explore something, ask something, practise something, or simply rest.', 60),
+    hold('Let it go, and follow what comes. I\'ll check in only twice.', 360),
+    hold('You are still awake. Carry on.', 360),
+    hold('A few more minutes. Finish what you are doing.', 150)]))}
+];
+STAGES.forEach((st, i) => SESSIONS.push({id:'free-' + st.id, stage:i, free:true, name:st.name + ', unguided', ds:'Tones and surf only, with a bell to bring you back.',
+  build:() => [phase('settle'), tones('settle', 1),
+    say('Settle in and let your eyes close. The tones will take you down. A bell will sound when it is time to come back.', 50),
+    phase('release'), tones('release'), say('', 80),
+    phase('dwell'), tones(st.id, 40), hold('', 900),
+    phase('ret', true), tones('ret', 14),
+    say('Coming back now. Take a full breath, move your fingers and toes, and open your eyes.', 50)]}));
+const byId = id => SESSIONS.find(s => s.id === id);
+const COURSE = SESSIONS.filter(s => !s.free);
+
+/* ---------- planning: stretch the quiet to fit the chosen length ---------- */
+const speakSecs = text => text ? text.trim().split(/\s+/).length * .4 + .8 : 0;
+function makePlan(sess, mins){
+  const steps = sess.build();
+  let fixed = 0, stretch = 0;
+  for (const s of steps) if (s.t === 'say'){ s.est = speakSecs(s.text); fixed += s.est + (s.st ? 0 : s.w); if (s.st) stretch += s.w; }
+  const k = stretch ? clamp((mins * 60 - fixed) / stretch, .2, 8) : 1;
+  let t = 0; const pts = [], phases = [];
+  for (const s of steps){
+    s.at = t;
+    if (s.t === 'say'){ if (s.st) s.w *= k; t += s.est + s.w; }
+    else if (s.t === 'tones') pts.push({t, key:s.key, tau:s.tau});
+    else if (s.t === 'phase') phases.push({id:s.id, t});
+  }
+  return {steps, total:t, pts, phases};
+}
+/* the main beat over time, as the audio engine will glide it */
+function profile(plan, n){
+  const out = []; let cur = TONES[plan.pts[0].key][0][1], target = cur, tau = 1, j = 0;
+  const dt = plan.total / n;
+  for (let i = 0; i <= n; i++){
+    const t = i * dt;
+    while (j < plan.pts.length && plan.pts[j].t <= t){ target = TONES[plan.pts[j].key][0][1]; tau = plan.pts[j].tau; j++; }
+    cur += (target - cur) * (1 - Math.exp(-dt / tau));
+    out.push(cur);
+  }
+  return out;
+}
+function drawChart(cv, plan, now){
+  const dpr = Math.min(2, window.devicePixelRatio || 1), w = cv.clientWidth, h = cv.clientHeight;
+  if (!w || !plan) return;
+  if (cv.width !== Math.round(w * dpr)){ cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  const g = cv.getContext('2d'), css = getComputedStyle(cv);
+  const hue = css.getPropertyValue('--hue').trim(), muted = css.getPropertyValue('--muted').trim(), line = css.getPropertyValue('--line').trim();
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+  const L = 44, R = 10, T = 12, B = 12, max = 16;
+  const x = t => L + (w - L - R) * t / plan.total, y = hz => T + (h - T - B) * (1 - hz / max);
+  g.font = '11px Figtree, sans-serif'; g.textBaseline = 'middle'; g.lineWidth = 1;
+  [[13,'beta'],[8,'alpha'],[4,'theta']].forEach(([hz, name]) => {
+    g.strokeStyle = line; g.beginPath(); g.moveTo(L, y(hz) + .5); g.lineTo(w - R, y(hz) + .5); g.stroke();
+    g.fillStyle = muted; g.fillText(hz + ' Hz', 6, y(hz));
+  });
+  g.fillStyle = muted; g.globalAlpha = .7;
+  g.textAlign = 'center'; const cx = (L + w - R) / 2; g.fillText('delta', cx, y(2)); g.fillText('theta', cx, y(6)); g.fillText('alpha', cx, y(10.5)); g.textAlign = 'left';
+  g.globalAlpha = 1;
+  const n = Math.max(60, Math.round(w - L - R)), p = profile(plan, n);
+  g.beginPath(); p.forEach((hz, i) => g.lineTo(x(plan.total * i / n), y(hz)));
+  g.strokeStyle = hue; g.lineWidth = 2; g.stroke();
+  g.lineTo(x(plan.total), y(0)); g.lineTo(L, y(0)); g.closePath(); g.globalAlpha = .13; g.fillStyle = hue; g.fill(); g.globalAlpha = 1;
+  if (now != null){
+    const i = clamp(Math.round(n * now / plan.total), 0, n), px = x(plan.total * i / n), py = y(p[i]);
+    g.strokeStyle = hue; g.globalAlpha = .5; g.lineWidth = 1; g.beginPath(); g.moveTo(px + .5, T); g.lineTo(px + .5, h - B); g.stroke(); g.globalAlpha = 1;
+    g.fillStyle = hue; g.beginPath(); g.arc(px, py, 5, 0, 7); g.fill();
+  }
+}
+
+/* ---------- saved data ---------- */
+const KEY = 'thresholds.v1';
+const store = {done:{}, journal:[], gone:[], set:{len:25, guide:'voice', voice:'rounded', vol:.7, tone:.5, noise:.4}};
+let draft = null;   // {sid, mins, depth, note} while the after-session form is open
+function absorb(d){
+  if (!d || typeof d !== 'object') return;
+  if (d.done && typeof d.done === 'object') for (const k in d.done) if (byId(k)) store.done[k] = Math.max(store.done[k] || 0, +d.done[k] || 0);
+  if (Array.isArray(d.gone)) for (const id of d.gone) if (!store.gone.includes(id)) store.gone.push(String(id));
+  if (Array.isArray(d.journal)) for (const e of d.journal)
+    if (e && e.id && !store.gone.includes(e.id) && !store.journal.some(x => x.id === e.id))
+      store.journal.push({id:String(e.id), sid:String(e.sid), at:+e.at || 0, mins:+e.mins || 0, depth:clamp(+e.depth || 0, 0, 5), note:String(e.note || '')});
+  store.journal = store.journal.filter(e => !store.gone.includes(e.id)).sort((a, b) => b.at - a.at);
+  if (d.set && typeof d.set === 'object'){
+    const s = d.set;
+    if ([15,25,40].includes(s.len)) store.set.len = s.len;
+    if (['voice','chime'].includes(s.guide)) store.set.guide = s.guide;
+    if (['rounded','buttery','airy','glassy'].includes(s.voice)) store.set.voice = s.voice;
+    for (const k of ['vol','tone','noise']) if (typeof s[k] === 'number') store.set[k] = clamp(s[k], 0, 1);
+  }
+}
+function saveLocal(){ try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {} }
+
+/* account storage, when this page is given it: one private document per journal entry */
+const cloud = {db:null, col:'', ok:false};
+async function cloudSet(id, data){ if (!cloud.db) return; try { await cloud.db.doc(cloud.col + '/' + id).set(data); } catch (e) {} }
+async function cloudDel(id){ if (!cloud.db) return; try { await cloud.db.doc(cloud.col + '/' + id).delete(); } catch (e) {} }
+async function initCloud(){
+  try {
+    if (!window.claude || !window.claude.use) return;
+    const [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]);
+    if (!db || !user) return;
+    const uid = await user.id(); if (!uid) return;
+    cloud.col = 'data/users/' + uid;
+    const snap = await db.collection(cloud.col).get();
+    const remote = {done:{}, journal:[]}, seen = new Set();
+    for (const d of (snap.docs || [])){
+      const v = d.data && d.data(); if (!v) continue;
+      if (v.kind === 'progress') remote.done = v.done || {};
+      else if (v.kind === 'entry'){ remote.journal.push(v); seen.add(v.id); }
+    }
+    cloud.db = db;
+    const stale = remote.journal.filter(e => store.gone.includes(e.id));
+    absorb(remote); saveLocal();
+    cloud.ok = !(snap.metadata && snap.metadata.fromCache);
+    if (cloud.ok){
+      for (const e of stale) cloudDel(e.id);
+      for (const e of store.journal) if (!seen.has(e.id)) cloudSet(e.id, Object.assign({kind:'entry'}, e));
+      if (JSON.stringify(remote.done) !== JSON.stringify(store.done)) cloudSet('progress', {kind:'progress', done:store.done});
+    }
+    renderHome(); renderJournal();
+  } catch (e) {}
+}
+
+/* ---------- spoken guidance ---------- */
+let tts = null, ttsOff = false;
+const browserVoice = () => ('speechSynthesis' in window) && typeof SpeechSynthesisUtterance === 'function';
+function quiet(){ try { if (tts) tts.stop(); } catch (e) {} try { if (browserVoice()) speechSynthesis.cancel(); } catch (e) {} }
+function speak(text, done){
+  const fallback = () => {
+    if (browserVoice()){
+      try {
+        const u = new SpeechSynthesisUtterance(text); u.rate = .85; u.pitch = .9; u.lang = 'en';
+        u.onend = done; u.onerror = () => done(true);
+        speechSynthesis.speak(u); return;
+      } catch (e) {}
+    }
+    done(true);
+  };
+  if (tts && !ttsOff){
+    try {
+      tts.speak(text, {voice:store.set.voice, rate:.85, language:'en'}).then(() => done(), e => {
+        const c = e && e.code;
+        if (c === 'not_granted') ttsOff = true;
+        if (c === 'not_granted' || c === 'rate_limited' || c === 'busy') fallback(); else done(true);
+      });
+      return;
+    } catch (e) {}
+  }
+  fallback();
+}
+
+/* ---------- audio engine ---------- */
+const audio = {ctx:null, cur:null, target:null, tau:1};
+const lvl = {vol:v => v * v, tone:v => .26 * v * v, noise:v => .5 * v * v};
+function noiseBuffer(ctx){
+  const sr = ctx.sampleRate, len = sr * 8, x = sr, b = ctx.createBuffer(2, len, sr);
+  for (let ch = 0; ch < 2; ch++){
+    const tmp = new Float32Array(len + x);
+    let b0=0,b1=0,b2=0,b3=0,b4=0,b5=0,b6=0;
+    for (let i = 0; i < tmp.length; i++){
+      const w = Math.random() * 2 - 1;
+      b0=.99886*b0+w*.0555179; b1=.99332*b1+w*.0750759; b2=.969*b2+w*.153852; b3=.8665*b3+w*.3104856;
+      b4=.55*b4+w*.5329522; b5=-.7616*b5-w*.016898; tmp[i]=(b0+b1+b2+b3+b4+b5+b6+w*.5362)*.11; b6=w*.115926;
+    }
+    for (let i = 0; i < x; i++){ const a = i / x; tmp[i] = tmp[i] * Math.sqrt(a) + tmp[len + i] * Math.sqrt(1 - a); }
+    b.getChannelData(ch).set(tmp.subarray(0, len));
+  }
+  return b;
+}
+function ensureAudio(){
+  if (audio.ctx) return;
+  const C = window.AudioContext || window.webkitAudioContext, c = audio.ctx = new C(), a = audio;
+  a.vol = c.createGain(); a.vol.gain.value = lvl.vol(store.set.vol);
+  a.fade = c.createGain(); a.fade.gain.value = 0;
+  a.vol.connect(a.fade); a.fade.connect(c.destination);
+  a.toneBus = c.createGain(); a.toneBus.gain.value = lvl.tone(store.set.tone); a.toneBus.connect(a.vol);
+  a.cur = TONES.settle.map(l => l.slice()); a.target = TONES.settle.map(l => l.slice());
+  a.layers = a.cur.map(([car, beat, g]) => {
+    const m = c.createChannelMerger(2), gn = c.createGain(), L = c.createOscillator(), R = c.createOscillator();
+    L.frequency.value = car - beat / 2; R.frequency.value = car + beat / 2; gn.gain.value = g;
+    L.connect(m, 0, 0); R.connect(m, 0, 1); m.connect(gn); gn.connect(a.toneBus); L.start(); R.start();
+    return {L, R, gn};
+  });
+  a.noiseBus = c.createGain(); a.noiseBus.gain.value = lvl.noise(store.set.noise); a.noiseBus.connect(a.vol);
+  const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2600;
+  const tide = c.createGain(); tide.gain.value = .68; lp.connect(tide); tide.connect(a.noiseBus);
+  const lfo = c.createOscillator(), depth = c.createGain(); lfo.frequency.value = .085; depth.gain.value = .32; lfo.connect(depth); depth.connect(tide.gain); lfo.start();
+  const src = c.createBufferSource(); src.buffer = noiseBuffer(c); src.loop = true; src.connect(lp); src.start();
+}
+function setTones(key, tau){
+  const a = audio, now = a.ctx.currentTime;
+  a.target = TONES[key].map(l => l.slice()); a.tau = tau;
+  a.layers.forEach((ly, i) => {
+    const [car, beat, g] = a.target[i];
+    for (const [p, v] of [[ly.L.frequency, car - beat / 2], [ly.R.frequency, car + beat / 2], [ly.gn.gain, g]]){
+      p.cancelScheduledValues(now); p.setTargetAtTime(v, now, tau);
+    }
+  });
+}
+function glideModel(dt){
+  const a = audio, f = 1 - Math.exp(-dt / a.tau);
+  a.cur.forEach((l, i) => { for (let j = 0; j < 3; j++) l[j] += (a.target[i][j] - l[j]) * f; });
+}
+function bell(freq, g){
+  const c = audio.ctx, t = c.currentTime + .03;
+  [[1,1,7],[2,.3,4],[3.01,.1,2.5],[4.2,.05,1.5]].forEach(([mul, lv, d]) => {
+    const o = c.createOscillator(), gn = c.createGain(); o.frequency.value = freq * mul;
+    gn.gain.setValueAtTime(0, t); gn.gain.linearRampToValueAtTime(g * lv, t + .012); gn.gain.exponentialRampToValueAtTime(.00005, t + d);
+    o.connect(gn); gn.connect(audio.vol); o.start(t); o.stop(t + d + .05);
+  });
+}
+function humDrone(secs){
+  const c = audio.ctx, t = c.currentTime + 1.5, gn = c.createGain(), lp = c.createBiquadFilter();
+  lp.type = 'lowpass'; lp.frequency.value = 500; lp.connect(gn); gn.connect(audio.vol);
+  gn.gain.setValueAtTime(0, t); gn.gain.linearRampToValueAtTime(.09, t + 3); gn.gain.setValueAtTime(.09, t + secs - 4); gn.gain.linearRampToValueAtTime(0, t + secs);
+  [[110,'triangle',1],[165,'sine',.5],[220,'sine',.3],[110.7,'sine',.6]].forEach(([f, type, lv]) => {
+    const o = c.createOscillator(), og = c.createGain(); o.type = type; o.frequency.value = f; og.gain.value = lv;
+    o.connect(og); og.connect(lp); o.start(t); o.stop(t + secs + .1);
+  });
+}
+function fadeTo(v, secs){ const g = audio.fade.gain, now = audio.ctx.currentTime; g.cancelScheduledValues(now); g.setValueAtTime(g.value, now); g.linearRampToValueAtTime(v, now + secs); }
+let idleToken = 0;
+function testEar(side){
+  try { ensureAudio(); } catch (e) { return; }
+  const c = audio.ctx, my = ++idleToken;
+  c.resume().then(() => {
+    const now = c.currentTime + .05, o = c.createOscillator(), g = c.createGain(), m = c.createChannelMerger(2);
+    o.frequency.value = 330; g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(.1, now + .05);
+    g.gain.setValueAtTime(.1, now + .6); g.gain.linearRampToValueAtTime(0, now + .8);
+    o.connect(g); g.connect(m, 0, side); m.connect(c.destination); o.start(now); o.stop(now + .85);
+    setTimeout(() => { if (!run && idleToken === my) c.suspend(); }, 1200);
+  }).catch(() => {});
+}
+
+/* ---------- session runner ---------- */
+let run = null, wake = null;
+async function keepAwake(on){
+  try {
+    if (on && navigator.wakeLock) wake = await navigator.wakeLock.request('screen');
+    else if (!on && wake){ await wake.release(); wake = null; }
+  } catch (e) {}
+}
+function begin(){
+  const sess = byId(sel);
+  try { ensureAudio(); audio.ctx.resume(); } catch (e) { $('guideNote').textContent = 'This browser would not start audio. Tap Begin again.'; return; }
+  idleToken++;
+  const plan = makePlan(sess, store.set.len);
+  run = {sess, plan, i:0, mode:'idle', paused:false, elapsed:0, tok:0, last:performance.now(), phase:'settle', spoken:false, auto:false, speakT:0, left:0, ending:false};
+  audio.cur = TONES.settle.map(l => l.slice());
+  fadeTo(1, 3); keepAwake(true);
+  show('player'); renderPlayerShell(); advance();
+}
+function advance(){
+  const steps = run.plan.steps;
+  while (run.i < steps.length){
+    const s = steps[run.i];
+    if (s.t === 'say'){ startCue(s); return; }
+    if (s.t === 'phase'){ run.phase = s.id; if (s.bell) bell(396, .1); renderStrip(); }
+    else if (s.t === 'tones') setTones(s.key, s.tau);
+    else if (s.t === 'hum') humDrone(s.secs);
+    run.i++;
+  }
+  finish(true);
+}
+function startCue(s){
+  run.speakT = 0; run.spoken = false; run.auto = false;
+  if (!s.text){ run.mode = 'wait'; run.left = s.w; return; }
+  run.mode = 'speak';
+  const el = $('cue'); el.textContent = s.text; el.classList.remove('old');
+  const my = ++run.tok, r = run;
+  if (store.set.guide === 'voice') speak(s.text, failed => { if (run !== r || r.tok !== my || r.paused) return; if (failed) soundless(); else r.spoken = true; });
+  else soundless();
+  function soundless(){ bell(528, .045); r.auto = true; }
+}
+function tick(){
+  if (!run) return;
+  const now = performance.now(), dt = Math.min(2, (now - run.last) / 1000); run.last = now;
+  if (run.paused || run.ending) return;
+  run.elapsed += dt; glideModel(dt);
+  const s = run.plan.steps[run.i];
+  if (run.mode === 'speak'){
+    run.speakT += dt;
+    if (run.spoken || (run.auto && run.speakT >= s.est + 1.5) || run.speakT > s.est * 2 + 10){ run.mode = 'wait'; run.left = s.w; run.oldAt = run.elapsed + 8; }
+  } else if (run.mode === 'wait'){
+    run.left -= dt;
+    if (run.oldAt && run.elapsed > run.oldAt){ $('cue').classList.add('old'); run.oldAt = 0; }
+    if (run.left <= 0){ run.i++; advance(); }
+  }
+  renderPlayer();
+}
+function position(){
+  const s = run.plan.steps[Math.min(run.i, run.plan.steps.length - 1)];
+  if (run.i >= run.plan.steps.length) return run.plan.total;
+  return s.at + (run.mode === 'speak' ? Math.min(run.speakT, s.est) : (s.est || 0) + ((s.w || 0) - Math.max(0, run.left)));
+}
+function togglePause(){
+  if (!run || run.ending) return;
+  run.paused = !run.paused; run.tok++;
+  if (run.paused){ quiet(); audio.ctx.suspend(); keepAwake(false); }
+  else { audio.ctx.resume(); keepAwake(true); run.last = performance.now(); if (run.mode === 'speak') startCue(run.plan.steps[run.i]); }
+  renderPlayer();
+}
+function finish(complete){
+  if (!run || run.ending) return;
+  const r = run; r.ending = true; r.tok++; quiet(); keepAwake(false);
+  const mins = Math.round(r.elapsed / 60);
+  if (r.paused) audio.ctx.resume();
+  fadeTo(0, complete ? 5 : 1.2);
+  const my = ++idleToken;
+  setTimeout(() => { if (idleToken === my) audio.ctx.suspend(); }, complete ? 5400 : 1500);
+  if (complete){
+    store.done[r.sess.id] = (store.done[r.sess.id] || 0) + 1; saveLocal();
+    cloudSet('progress', {kind:'progress', done:store.done});
+  }
+  run = null; $('dim').hidden = true;
+  if (complete || mins >= 3){ draft = {sid:r.sess.id, mins, depth:0, note:'', complete}; show('after'); renderAfter(); }
+  else { show('home'); renderHome(); }
+}
+
+/* ---------- interface ---------- */
+let sel = 's1', view = 'home';
+const stageOf = s => STAGES[s.stage];
+const nextUp = () => COURSE.find(s => !store.done[s.id]) || COURSE[COURSE.length - 1];
+function show(v){
+  view = v;
+  for (const id of ['home','detail','player','after']) $(id).hidden = id !== v;
+  const hue = v === 'home' ? stageOf(nextUp()).hue : stageOf(byId(v === 'after' && draft ? draft.sid : sel)).hue;
+  document.documentElement.style.setProperty('--hue', hue);
+  if (v !== 'player') window.scrollTo(0, 0);
+}
+function tab(){
+  const t = ['journal','guide'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'course';
+  for (const id of ['course','journal','guide']) $('tab-' + id).hidden = id !== t;
+  document.querySelectorAll('.tabs a').forEach(a => a.dataset.tab === t ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+  if (t === 'journal') renderJournal();
+}
+function renderHome(){
+  const up = nextUp(), all = COURSE.every(s => store.done[s.id]), n = COURSE.filter(s => store.done[s.id]).length;
+  if (view === 'home') document.documentElement.style.setProperty('--hue', stageOf(up).hue);
+  $('next').innerHTML = `<p class="eyebrow">${all ? 'Course complete' : n ? `Session ${COURSE.indexOf(up) + 1} of 12 · ${stageOf(up).name}` : 'Start here · headphones on'}</p>
+    <h3>${up.name}</h3><p class="muted">${all ? 'Repeat any session, or practise unguided at the level you choose.' : up.ds}</p>
+    <div><button class="btn" type="button" data-open="${up.id}">Open session</button></div>`;
+  $('stages').innerHTML = STAGES.map((st, i) => {
+    const rows = SESSIONS.filter(s => s.stage === i).map(s => {
+      const d = store.done[s.id] || 0, no = s.free ? '~' : String(COURSE.indexOf(s) + 1).padStart(2, '0');
+      return `<li><button class="row${s === up && !all ? ' up' : ''}" type="button" data-open="${s.id}">
+        <span class="no">${no}</span><span class="nm">${s.name}</span><span class="ok">${d ? '✓ ' + (d > 1 ? d + ' times' : 'done') : ''}</span>
+        <span class="ds">${s.ds}</span></button></li>`;
+    }).join('');
+    return `<section class="stage" style="--s:${st.hue}"><header><p class="eyebrow">Stage ${['one','two','three','four'][i]}</p><b>${st.name}</b><p class="muted small">${st.line}</p></header><ul class="rows">${rows}</ul></section>`;
+  }).join('');
+}
+let dPlan = null;
+function renderDetail(){
+  const s = byId(sel), st = stageOf(s), d = store.done[s.id] || 0;
+  $('dEyebrow').textContent = `Stage ${s.stage + 1} · ${st.name}` + (s.free ? '' : ` · Session ${COURSE.indexOf(s) + 1}`);
+  $('dName').textContent = s.name; $('dBlurb').textContent = s.ds;
+  $('len' + store.set.len).checked = true;
+  $(store.set.guide === 'voice' ? 'guideVoice' : 'guideChime').checked = true;
+  $('voice').value = store.set.voice;
+  const claudeVoice = tts && !ttsOff;
+  $('voiceRow').hidden = !(claudeVoice && store.set.guide === 'voice');
+  $('guideNote').textContent = store.set.guide === 'chime' ? 'A soft bell marks each instruction, which stays on screen.'
+    : claudeVoice ? '' : browserVoice() ? 'Uses this device\'s built-in voice. If you hear nothing, each instruction also appears on screen with a bell.'
+    : 'No voice is available here, so each instruction appears on screen with a bell.';
+  dPlan = makePlan(s, store.set.len);
+  const dwell = dPlan.phases.find(p => p.id === 'dwell'), back = dPlan.phases.find(p => p.id === 'ret');
+  $('dCap').textContent = `Main beat over about ${Math.round(dPlan.total / 60)} minutes, with ${Math.round((back.t - dwell.t) / 60)} at depth. Lower on the chart is deeper.`;
+  $('dDone').textContent = d ? `Completed ${d} time${d > 1 ? 's' : ''}` : '';
+  drawChart($('dChart'), dPlan, null);
+}
+function renderPlayerShell(){
+  const s = run.sess;
+  $('pEyebrow').textContent = `Stage ${s.stage + 1} · ${stageOf(s).name}`; $('pTitle').textContent = s.name;
+  $('cue').textContent = ''; $('mix').hidden = true; $('mixBtn').setAttribute('aria-expanded', 'false');
+  for (const k of ['vol','tone','noise']){ $(k).value = store.set[k]; $(k + 'O').textContent = Math.round(store.set[k] * 100) + '%'; }
+  $('strip').innerHTML = run.plan.phases.map(p => `<li data-p="${p.id}">${p.id === 'dwell' ? stageOf(s).name : PHASE[p.id]}</li>`).join('');
+  renderStrip(); renderPlayer();
+}
+function renderStrip(){
+  const ids = run.plan.phases.map(p => p.id), at = ids.indexOf(run.phase);
+  document.querySelectorAll('#strip li').forEach((li, i) => { li.classList.toggle('on', i === at); li.classList.toggle('past', i < at); });
+}
+function renderPlayer(){
+  if (!run) return;
+  const [car, beat] = audio.cur[0], pos = position(), left = Math.max(0, run.plan.total - pos);
+  $('hzL').textContent = (car - beat / 2).toFixed(1) + ' Hz'; $('hzR').textContent = (car + beat / 2).toFixed(1) + ' Hz'; $('hzB').textContent = beat.toFixed(1) + ' Hz';
+  const st = run.paused ? 'Paused.' : `About ${Math.max(1, Math.ceil(left / 60))} min left`;
+  if ($('pStatus').textContent !== st) $('pStatus').textContent = st;
+  $('pause').textContent = run.paused ? 'Resume' : 'Pause';
+  if ($('dim').hidden) drawChart($('pChart'), run.plan, pos);
+}
+function renderAfter(){
+  const s = byId(draft.sid);
+  $('aEyebrow').textContent = `${stageOf(s).name} · ${draft.mins} min`;
+  $('aTitle').textContent = draft.complete ? 'Welcome back' : 'Ended early';
+  $('aSub').textContent = draft.complete ? `${s.name} is marked complete. Write while it is fresh.` : `${s.name} is not marked complete, but you can still log it.`;
+  document.querySelectorAll('input[name=depth]').forEach(r => r.checked = +r.value === draft.depth);
+  $('note').value = draft.note;
+}
+function renderJournal(){
+  $('noEntries').hidden = store.journal.length > 0; $('copyAll').hidden = !store.journal.length;
+  $('syncNote').textContent = cloud.ok ? 'Entries are private and saved to your Claude account.' : 'Entries are saved on this device.';
+  const ul = $('entries'); ul.textContent = '';
+  for (const e of store.journal){
+    const s = byId(e.sid), li = document.createElement('li'); li.className = 'entry';
+    if (s) li.style.setProperty('--s', stageOf(s).hue);
+    const hd = document.createElement('div'); hd.className = 'hd';
+    const b = document.createElement('b'); b.textContent = s ? s.name : 'Session';
+    const meta = document.createElement('span'); meta.className = 'meta';
+    meta.textContent = new Date(e.at).toLocaleDateString(undefined, {weekday:'short', day:'numeric', month:'short', year:'numeric'}) + ` · ${e.mins} min`;
+    if (e.depth){ const p = document.createElement('span'); p.className = 'pips'; p.setAttribute('aria-label', `Depth ${e.depth} of 5`);
+      for (let i = 1; i <= 5; i++){ const d = document.createElement('i'); if (i <= e.depth) d.className = 'f'; p.appendChild(d); } meta.appendChild(p); }
+    hd.append(b, meta); li.appendChild(hd);
+    if (e.note){ const n = document.createElement('p'); n.className = 'note'; n.textContent = e.note; li.appendChild(n); }
+    const del = document.createElement('button'); del.type = 'button'; del.className = 'del'; del.textContent = 'Delete entry'; del.dataset.del = e.id; li.appendChild(del);
+    ul.appendChild(li);
+  }
+}
+
+/* ---------- events ---------- */
+document.addEventListener('click', e => {
+  const o = e.target.closest('[data-open]');
+  if (o){ sel = o.dataset.open; show('detail'); renderDetail(); return; }
+  const d = e.target.closest('[data-del]');
+  if (d){
+    if (d.dataset.sure){ const id = d.dataset.del; store.journal = store.journal.filter(x => x.id !== id); store.gone.push(id); saveLocal(); cloudDel(id); renderJournal(); }
+    else { d.dataset.sure = '1'; d.textContent = 'Tap again to delete for good'; }
+  }
+});
+$('back').addEventListener('click', () => { show('home'); renderHome(); });
+document.querySelectorAll('input[name=len]').forEach(r => r.addEventListener('change', () => { store.set.len = +r.value; saveLocal(); renderDetail(); }));
+document.querySelectorAll('input[name=guide]').forEach(r => r.addEventListener('change', () => { store.set.guide = r.value; saveLocal(); renderDetail(); }));
+$('voice').addEventListener('change', e => { store.set.voice = e.target.value; saveLocal(); });
+$('voiceTest').addEventListener('click', () => speak('Body asleep. Mind awake.', () => {}));
+$('testL').addEventListener('click', () => testEar(0));
+$('testR').addEventListener('click', () => testEar(1));
+$('begin').addEventListener('click', begin);
+$('pause').addEventListener('click', togglePause);
+$('end').addEventListener('click', () => finish(false));
+$('mixBtn').addEventListener('click', () => { const m = $('mix'); m.hidden = !m.hidden; $('mixBtn').setAttribute('aria-expanded', String(!m.hidden)); });
+$('dimBtn').addEventListener('click', () => { $('dim').hidden = false; });
+$('dim').addEventListener('click', () => { $('dim').hidden = true; renderPlayer(); });
+for (const k of ['vol','tone','noise']) $(k).addEventListener('input', e => {
+  store.set[k] = +e.target.value; $(k + 'O').textContent = Math.round(store.set[k] * 100) + '%'; saveLocal();
+  if (audio.ctx) ({vol:audio.vol, tone:audio.toneBus, noise:audio.noiseBus})[k].gain.setTargetAtTime(lvl[k](store.set[k]), audio.ctx.currentTime, .05);
+});
+document.querySelectorAll('input[name=depth]').forEach(r => r.addEventListener('change', () => { if (draft) draft.depth = +r.value; }));
+$('note').addEventListener('input', e => { if (draft) draft.note = e.target.value; });
+$('saveEntry').addEventListener('click', () => {
+  if (!draft) return;
+  const e = {id:'j' + Date.now(), sid:draft.sid, at:Date.now(), mins:draft.mins, depth:draft.depth, note:draft.note.trim()};
+  store.journal.unshift(e); saveLocal(); cloudSet(e.id, Object.assign({kind:'entry'}, e));
+  draft = null; location.hash = 'journal'; show('home'); renderHome(); tab();
+});
+$('skipEntry').addEventListener('click', () => { draft = null; show('home'); renderHome(); });
+$('copyAll').addEventListener('click', async () => {
+  const text = store.journal.map(e => { const s = byId(e.sid);
+    return `${new Date(e.at).toLocaleDateString()} · ${s ? s.name : 'Session'} · ${e.mins} min` + (e.depth ? ` · depth ${e.depth}/5` : '') + (e.note ? '\n' + e.note : ''); }).join('\n\n');
+  try { await navigator.clipboard.writeText(text); $('copyAll').textContent = 'Copied'; } catch (err) { $('copyAll').textContent = 'Copy was blocked'; }
+  setTimeout(() => { $('copyAll').textContent = 'Copy all entries'; }, 1800);
+});
+window.addEventListener('hashchange', tab);
+window.addEventListener('resize', () => { if (view === 'detail') drawChart($('dChart'), dPlan, null); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && run && !run.paused) keepAwake(true); });
+setInterval(tick, 200);
+
+/* ---------- boot ---------- */
+function start(d){
+  let local = null;
+  try { local = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+  absorb(local); absorb(d && d.store);
+  if (d && d.draft && byId(d.draft.sid)) draft = d.draft;
+  renderHome(); tab();
+  if (draft){ show('after'); renderAfter(); } else show('home');
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (view === 'detail') drawChart($('dChart'), dPlan, null); });
+  initCloud();
+  if (window.claude && window.claude.use) window.claude.use('tts').then(t => { tts = t; if (view === 'detail') renderDetail(); }).catch(() => {});
+}
+const hot = window.claude && window.claude.hot;
+if (hot && hot.snapshot) hot.snapshot(() => ({store, draft}));
+if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
+</script>
+</body>
+</html>
