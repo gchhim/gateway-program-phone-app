@@ -5,6 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Thresholds</title>
 <meta name="claude:search" content="A guided binaural beat meditation course in twelve sessions across four stages, from a resting body with an awake mind through to open exploration, plus unguided practice. Pick a session and a length, put headphones on, and follow spoken or on-screen guidance over layered binaural tones and surf noise, then log the session in a journal. Dark phone-first interface with a depth chart of each session. Similar in spirit to hemispheric synchronisation tape courses.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0b1016">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Thresholds">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&display=swap" rel="stylesheet">
@@ -197,6 +205,14 @@ textarea{width:100%;min-height:140px;background:var(--panel);border:1px solid va
         <li>If you have epilepsy, a seizure disorder or a serious mental health condition, ask your doctor first.</li>
         <li>You are in charge throughout. If anything feels wrong, open your eyes and end the session.</li>
       </ul>
+    </section>
+    <section id="install" hidden>
+      <h2>Install on your phone</h2>
+      <ul>
+        <li>iPhone or iPad: open this page in Safari, tap Share, then Add to Home Screen.</li>
+        <li>Android: open it in Chrome, tap the menu, then Install app or Add to Home screen.</li>
+      </ul>
+      <p>Once installed it opens full screen from its own icon and works without a connection.</p>
     </section>
     <section>
       <h2>About</h2>
@@ -930,6 +946,14 @@ function start(d){
   initCloud();
   if (window.claude && window.claude.use) window.claude.use('tts').then(t => { tts = t; if (view === 'detail') renderDetail(); }).catch(() => {});
 }
+/* installed-app support: only when the page is served on its own, not inside another page */
+(function(){
+  let framed = true; try { framed = window.top !== window; } catch (e) {}
+  const standalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+  if (framed || !/^https?:$/.test(location.protocol)) return;
+  $('install').hidden = standalone;
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+})();
 const hot = window.claude && window.claude.hot;
 if (hot && hot.snapshot) hot.snapshot(() => ({store, draft}));
 if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
