@@ -238,7 +238,7 @@ textarea{width:100%;min-height:140px;background:var(--panel);border:1px solid va
       <label><input type="radio" name="guide" id="guideChime" value="chime"><span>Bell and text</span></label>
     </div>
     <div class="line" id="voiceRow" hidden><label for="voice" class="small muted">Voice</label>
-      <select id="voice"><option value="rounded">Rounded</option><option value="buttery">Buttery</option><option value="airy">Airy</option><option value="glassy">Glassy</option></select>
+      <select id="voice"><option value="soft">Soft, close to a whisper</option><option value="warm">Warm</option></select>
       <button class="ghost" type="button" id="voiceTest">Hear it</button></div>
     <p class="small muted" id="guideNote"></p>
     </fieldset>
@@ -271,6 +271,7 @@ textarea{width:100%;min-height:140px;background:var(--panel);border:1px solid va
   </div>
   <div id="mix" hidden>
     <div class="sl"><label for="vol">Overall volume</label><output id="volO"></output><input type="range" id="vol" min="0" max="1" step="0.01"></div>
+    <div class="sl"><label for="voiceVol">Voice</label><output id="voiceVolO"></output><input type="range" id="voiceVol" min="0" max="1" step="0.01"></div>
     <div class="sl"><label for="tone">Binaural tones</label><output id="toneO"></output><input type="range" id="tone" min="0" max="1" step="0.01"></div>
     <div class="sl"><label for="noise">Surf noise</label><output id="noiseO"></output><input type="range" id="noise" min="0" max="1" step="0.01"></div>
   </div>
@@ -295,6 +296,7 @@ textarea{width:100%;min-height:140px;background:var(--panel);border:1px solid va
   <div class="line"><button class="btn" type="button" id="saveEntry">Save to journal</button><button class="ghost" type="button" id="skipEntry">Skip</button></div>
 </div>
 
+<script src="voice/index.js"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
@@ -486,7 +488,7 @@ const speakSecs = text => text ? text.trim().split(/\s+/).length * .4 + .8 : 0;
 function makePlan(sess, mins){
   const steps = sess.build();
   let fixed = 0, stretch = 0;
-  for (const s of steps) if (s.t === 'say'){ s.est = speakSecs(s.text); fixed += s.est + (s.st ? 0 : s.w); if (s.st) stretch += s.w; }
+  for (const s of steps) if (s.t === 'say'){ const c = store.set.guide === 'voice' && clipOf(s.text); s.est = c ? c[2] + .3 : speakSecs(s.text); fixed += s.est + (s.st ? 0 : s.w); if (s.st) stretch += s.w; }
   const k = stretch ? clamp((mins * 60 - fixed) / stretch, .2, 8) : 1;
   let t = 0; const pts = [], phases = [];
   for (const s of steps){
@@ -539,7 +541,7 @@ function drawChart(cv, plan, now){
 
 /* ---------- saved data ---------- */
 const KEY = 'thresholds.v1';
-const store = {done:{}, journal:[], gone:[], set:{len:25, guide:'voice', voice:'rounded', vol:.7, tone:.5, noise:.4}};
+const store = {done:{}, journal:[], gone:[], set:{len:25, guide:'voice', voice:'soft', vol:.7, voiceVol:.8, tone:.5, noise:.4}};
 let draft = null;   // {sid, mins, depth, note} while the after-session form is open
 function absorb(d){
   if (!d || typeof d !== 'object') return;
@@ -553,8 +555,8 @@ function absorb(d){
     const s = d.set;
     if ([15,25,40].includes(s.len)) store.set.len = s.len;
     if (['voice','chime'].includes(s.guide)) store.set.guide = s.guide;
-    if (['rounded','buttery','airy','glassy'].includes(s.voice)) store.set.voice = s.voice;
-    for (const k of ['vol','tone','noise']) if (typeof s[k] === 'number') store.set[k] = clamp(s[k], 0, 1);
+    if (['soft','warm'].includes(s.voice)) store.set.voice = s.voice;
+    for (const k of ['vol','voiceVol','tone','noise']) if (typeof s[k] === 'number') store.set[k] = clamp(s[k], 0, 1);
   }
 }
 function saveLocal(){ try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {} }
@@ -593,8 +595,43 @@ async function initCloud(){
 /* ---------- spoken guidance ---------- */
 let tts = null, ttsOff = false;
 const browserVoice = () => ('speechSynthesis' in window) && typeof SpeechSynthesisUtterance === 'function';
-function quiet(){ try { if (tts) tts.stop(); } catch (e) {} try { if (browserVoice()) speechSynthesis.cancel(); } catch (e) {} }
-function speak(text, done){
+/* recorded narration: each line is a slice of a voice file, played through the same audio graph as the tones */
+const voiceSet = () => (window.VOICE && window.VOICE[store.set.voice]) || null;
+function clipOf(text){ const v = voiceSet(); return (v && v.cues[text]) || null; }
+const rawCache = new Map(), bufCache = new Map();
+function rawOf(f){
+  if (!rawCache.has(f)) rawCache.set(f, fetch(f).then(r => { if (!r.ok) throw new Error('missing'); return r.arrayBuffer(); }));
+  return rawCache.get(f);
+}
+function bufOf(f){
+  if (!bufCache.has(f)){
+    const p = rawOf(f).then(ab => new Promise((ok, no) => audio.ctx.decodeAudioData(ab.slice(0), ok, no)));
+    p.catch(() => { rawCache.delete(f); bufCache.delete(f); });
+    bufCache.set(f, p);
+  }
+  return bufCache.get(f);
+}
+function voiceFiles(sess){
+  const v = voiceSet(); if (!v) return [];
+  return [...new Set(sess.build().filter(s => s.t === 'say' && s.text && v.cues[s.text]).map(s => v.files[v.cues[s.text][0]]))];
+}
+let clipSrc = null, clipTok = null;
+function stopClip(){ clipTok = null; if (clipSrc){ clipSrc.onended = null; try { clipSrc.stop(); } catch (e) {} clipSrc = null; } }
+function playClip(text, done){
+  const v = voiceSet(), c = clipOf(text);
+  if (!c || !audio.ctx) return false;
+  const my = clipTok = {};
+  bufOf(v.files[c[0]]).then(buf => {
+    if (clipTok !== my) return;
+    const src = audio.ctx.createBufferSource(); src.buffer = buf; src.connect(audio.voiceBus);
+    src.onended = () => { if (clipSrc === src) clipSrc = null; done(); };
+    clipSrc = src; src.start(audio.ctx.currentTime + .05, Math.max(0, c[1] - .05), c[2] + .2);
+  }, () => { if (clipTok === my) speakLive(text, done); });
+  return true;
+}
+const speak = (text, done) => { if (!playClip(text, done)) speakLive(text, done); };
+function quiet(){ stopClip(); try { if (tts) tts.stop(); } catch (e) {} try { if (browserVoice()) speechSynthesis.cancel(); } catch (e) {} }
+function speakLive(text, done){
   const fallback = () => {
     if (browserVoice()){
       try {
@@ -607,7 +644,7 @@ function speak(text, done){
   };
   if (tts && !ttsOff){
     try {
-      tts.speak(text, {voice:store.set.voice, rate:.85, language:'en'}).then(() => done(), e => {
+      tts.speak(text, {rate:.85, language:'en'}).then(() => done(), e => {
         const c = e && e.code;
         if (c === 'not_granted') ttsOff = true;
         if (c === 'not_granted' || c === 'rate_limited' || c === 'busy') fallback(); else done(true);
@@ -620,7 +657,8 @@ function speak(text, done){
 
 /* ---------- audio engine ---------- */
 const audio = {ctx:null, cur:null, target:null, tau:1};
-const lvl = {vol:v => v * v, tone:v => .26 * v * v, noise:v => .5 * v * v};
+const lvl = {vol:v => v * v, voiceVol:v => 1.6 * v * v, tone:v => .26 * v * v, noise:v => .5 * v * v};
+const voiceLevel = () => lvl.voiceVol(store.set.voiceVol) * lvl.vol(store.set.vol);
 function noiseBuffer(ctx){
   const sr = ctx.sampleRate, len = sr * 8, x = sr, b = ctx.createBuffer(2, len, sr);
   for (let ch = 0; ch < 2; ch++){
@@ -642,6 +680,12 @@ function ensureAudio(){
   a.vol = c.createGain(); a.vol.gain.value = lvl.vol(store.set.vol);
   a.fade = c.createGain(); a.fade.gain.value = 0;
   a.vol.connect(a.fade); a.fade.connect(c.destination);
+  // the voice has its own path out, so it can be auditioned before a session starts; a short room tail softens it
+  a.voiceBus = c.createGain(); a.voiceBus.gain.value = voiceLevel(); a.voiceBus.connect(c.destination);
+  const room = c.createConvolver(), tail = c.createBuffer(2, Math.floor(c.sampleRate * 1.4), c.sampleRate), wet = c.createGain();
+  for (let ch = 0; ch < 2; ch++){ const d = tail.getChannelData(ch); let lp = 0;
+    for (let i = 0; i < d.length; i++){ lp += ((Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3) - lp) * .25; d[i] = lp; } }
+  room.buffer = tail; wet.gain.value = .2; a.voiceBus.connect(room); room.connect(wet); wet.connect(c.destination);
   a.toneBus = c.createGain(); a.toneBus.gain.value = lvl.tone(store.set.tone); a.toneBus.connect(a.vol);
   a.cur = TONES.settle.map(l => l.slice()); a.target = TONES.settle.map(l => l.slice());
   a.layers = a.cur.map(([car, beat, g]) => {
@@ -827,10 +871,11 @@ function renderDetail(){
   $('len' + store.set.len).checked = true;
   $(store.set.guide === 'voice' ? 'guideVoice' : 'guideChime').checked = true;
   $('voice').value = store.set.voice;
-  const claudeVoice = tts && !ttsOff;
-  $('voiceRow').hidden = !(claudeVoice && store.set.guide === 'voice');
+  const recorded = !!voiceSet(), claudeVoice = tts && !ttsOff;
+  $('voiceRow').hidden = !(recorded && store.set.guide === 'voice');
+  if (recorded && store.set.guide === 'voice') voiceFiles(s).forEach(f => rawOf(f).catch(() => {}));
   $('guideNote').textContent = store.set.guide === 'chime' ? 'A soft bell marks each instruction, which stays on screen.'
-    : claudeVoice ? '' : browserVoice() ? 'Uses this device\'s built-in voice. If you hear nothing, each instruction also appears on screen with a bell.'
+    : recorded || claudeVoice ? '' : browserVoice() ? 'Uses this device\'s built-in voice. If you hear nothing, each instruction also appears on screen with a bell.'
     : 'No voice is available here, so each instruction appears on screen with a bell.';
   dPlan = makePlan(s, store.set.len);
   const dwell = dPlan.phases.find(p => p.id === 'dwell'), back = dPlan.phases.find(p => p.id === 'ret');
@@ -842,7 +887,7 @@ function renderPlayerShell(){
   const s = run.sess;
   $('pEyebrow').textContent = `Stage ${s.stage + 1} · ${stageOf(s).name}`; $('pTitle').textContent = s.name;
   $('cue').textContent = ''; $('mix').hidden = true; $('mixBtn').setAttribute('aria-expanded', 'false');
-  for (const k of ['vol','tone','noise']){ $(k).value = store.set[k]; $(k + 'O').textContent = Math.round(store.set[k] * 100) + '%'; }
+  for (const k of ['vol','voiceVol','tone','noise']){ $(k).value = store.set[k]; $(k + 'O').textContent = Math.round(store.set[k] * 100) + '%'; }
   $('strip').innerHTML = run.plan.phases.map(p => `<li data-p="${p.id}">${p.id === 'dwell' ? stageOf(s).name : PHASE[p.id]}</li>`).join('');
   renderStrip(); renderPlayer();
 }
@@ -900,8 +945,13 @@ document.addEventListener('click', e => {
 $('back').addEventListener('click', () => { show('home'); renderHome(); });
 document.querySelectorAll('input[name=len]').forEach(r => r.addEventListener('change', () => { store.set.len = +r.value; saveLocal(); renderDetail(); }));
 document.querySelectorAll('input[name=guide]').forEach(r => r.addEventListener('change', () => { store.set.guide = r.value; saveLocal(); renderDetail(); }));
-$('voice').addEventListener('change', e => { store.set.voice = e.target.value; saveLocal(); });
-$('voiceTest').addEventListener('click', () => speak('Body asleep. Mind awake.', () => {}));
+$('voice').addEventListener('change', e => { store.set.voice = e.target.value; saveLocal(); renderDetail(); });
+$('voiceTest').addEventListener('click', () => {
+  try { ensureAudio(); audio.ctx.resume(); } catch (e) { return; }
+  const my = ++idleToken;
+  speak('There is a coat hook by the door of this room. Whatever you walked in carrying, plans, worries, the list, hang it there. It will keep until you come back.',
+    () => setTimeout(() => { if (!run && idleToken === my) audio.ctx.suspend(); }, 1800));
+});
 $('testL').addEventListener('click', () => testEar(0));
 $('testR').addEventListener('click', () => testEar(1));
 $('begin').addEventListener('click', begin);
@@ -910,9 +960,12 @@ $('end').addEventListener('click', () => finish(false));
 $('mixBtn').addEventListener('click', () => { const m = $('mix'); m.hidden = !m.hidden; $('mixBtn').setAttribute('aria-expanded', String(!m.hidden)); });
 $('dimBtn').addEventListener('click', () => { $('dim').hidden = false; });
 $('dim').addEventListener('click', () => { $('dim').hidden = true; renderPlayer(); });
-for (const k of ['vol','tone','noise']) $(k).addEventListener('input', e => {
+for (const k of ['vol','voiceVol','tone','noise']) $(k).addEventListener('input', e => {
   store.set[k] = +e.target.value; $(k + 'O').textContent = Math.round(store.set[k] * 100) + '%'; saveLocal();
-  if (audio.ctx) ({vol:audio.vol, tone:audio.toneBus, noise:audio.noiseBus})[k].gain.setTargetAtTime(lvl[k](store.set[k]), audio.ctx.currentTime, .05);
+  if (!audio.ctx) return;
+  const now = audio.ctx.currentTime;
+  if (k !== 'voiceVol') ({vol:audio.vol, tone:audio.toneBus, noise:audio.noiseBus})[k].gain.setTargetAtTime(lvl[k](store.set[k]), now, .05);
+  if (k === 'vol' || k === 'voiceVol') audio.voiceBus.gain.setTargetAtTime(voiceLevel(), now, .05);
 });
 document.querySelectorAll('input[name=depth]').forEach(r => r.addEventListener('change', () => { if (draft) draft.depth = +r.value; }));
 $('note').addEventListener('input', e => { if (draft) draft.note = e.target.value; });
@@ -952,7 +1005,11 @@ function start(d){
   const standalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
   if (framed || !/^https?:$/.test(location.protocol)) return;
   $('install').hidden = standalone;
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(() => {
+    // once installed, fetch the chosen voice in the background so every session works offline
+    const v = standalone && window.VOICE && window.VOICE[store.set.voice];
+    if (v) v.files.reduce((p, f) => p.then(() => fetch(f)).catch(() => {}), Promise.resolve());
+  }).catch(() => {});
 })();
 const hot = window.claude && window.claude.hot;
 if (hot && hot.snapshot) hot.snapshot(() => ({store, draft}));
